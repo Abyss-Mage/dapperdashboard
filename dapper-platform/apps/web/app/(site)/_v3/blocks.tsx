@@ -154,7 +154,7 @@ export function Reviews() {
   );
 }
 
-export function CallToBook({ title = cta.heading, text = cta.text, image = '/site/assets/portfolio/portfolio-06.jpg' }: { title?: string; text?: string; image?: string }) {
+export function CallToBook({ title = cta.heading, text = cta.text, image = '/site/assets/home/book-banner.jpg' }: { title?: string; text?: string; image?: string }) {
   return (
     <section className="d-cta">
       <img src={image} alt="" loading="lazy" />

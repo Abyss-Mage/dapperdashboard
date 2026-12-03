@@ -200,7 +200,7 @@ export default function ContactPage() {
         <div className="c-hero__stage">
           <h1 id="c-title" className="c-h1">Let’s talk <em>cars.</em></h1>
           <div className="c-hero__band">
-            <div className="c-hero__photo"><img src="/site/assets/portfolio/portfolio-06.jpg" alt="A white Porsche 911 cabriolet outside the Dapper studio" fetchPriority="high" /></div>
+            <div className="c-hero__photo"><img src="/site/assets/contact/contact-hero.jpg" alt="A white Porsche 911 cabriolet outside the Dapper studio" fetchPriority="high" /></div>
             <div className="c-tag" aria-hidden="true"><span>PETERBOROUGH</span></div>
           </div>
           <div className="c-hero__info">

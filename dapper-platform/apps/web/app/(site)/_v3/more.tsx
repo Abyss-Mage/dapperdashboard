@@ -114,7 +114,7 @@ export function BookOnline() {
 export function MobileDetailing() {
   return (
     <section className="d-panel d-mobile">
-      <div className="d-mobile__media" data-d-in><img src="/site/assets/portfolio/portfolio-08.jpg" alt="A Dapper detailer washing a GMC Hummer EV in a customer's driveway" loading="lazy" /><span className="d-mobile__tag"><Truck size={16} />Mobile service</span></div>
+      <div className="d-mobile__media" data-d-in><img src="/site/assets/home/mobile-service.jpg" alt="A Dapper detailer washing a GMC Hummer EV in a customer's driveway" loading="lazy" /><span className="d-mobile__tag"><Truck size={16} />Mobile service</span></div>
       <div className="d-mobile__text">
         <Chip>Mobile detailing</Chip>
         <h2 data-d-head>We’ll come to you — no waiting rooms</h2>

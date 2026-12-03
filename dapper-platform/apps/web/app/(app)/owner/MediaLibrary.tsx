@@ -17,7 +17,7 @@ type Item = { key: string; group: string; name: string; src: string; kind: 'imag
 // The share of the website's logo card each size fills: [width %, height %]. The same numbers as dealers.css, so the preview is what visitors see.
 const SIZES = [['s', 'Small', 55, 44], ['m', 'Medium', 78, 62], ['l', 'Large', 90, 76], ['xl', 'Full', 100, 100]] as const;
 const SECTIONS: [string, string][] = [['detailing', 'Detailing'], ['ceramic', 'Ceramic coating'], ['ppf', 'Paint protection film'], ['other', 'Other']];
-const GROUP_NAMES: Record<string, string> = { logos: 'Dealership logos', portfolio: 'Portfolio', films: 'Films', services: 'Service pictures', team: 'Team', about: 'About page', process: 'How we do it', More: 'Other' };
+const GROUP_NAMES: Record<string, string> = { logos: 'Dealership logos', portfolio: 'Portfolio', films: 'Films', services: 'Service pictures', team: 'Team', about: 'About page', contact: 'Contact page', home: 'Home page', process: 'How we do it', More: 'Other' };
 const groupOf = (path: string) => { if (path.startsWith('partners/')) return 'logos'; if (path.startsWith('transformations/') || path.startsWith('films/')) return 'films'; return path.includes('/') ? path.split('/')[0] : 'More'; };
 const groupName = (g: string) => GROUP_NAMES[g] ?? g.charAt(0).toUpperCase() + g.slice(1);
 const pretty = (file: string) => file.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);

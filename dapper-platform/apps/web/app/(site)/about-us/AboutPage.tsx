@@ -91,7 +91,7 @@ export default function AboutPage() {
       {/* A1 Hero: one photograph, edge to edge, with the headline over it */}
       <section className="c-hero ah" aria-labelledby="a-title">
         <div className="c-hero__stage ah__stage">
-          <img className="ah__img" src="/site/assets/portfolio/portfolio-01.jpg" alt="A black Range Rover at sunset after detailing" fetchPriority="high" />
+          <img className="ah__img" src="/site/assets/about/about-hero.jpg" alt="A black Range Rover at sunset after detailing" fetchPriority="high" />
           <div className="ah__scrim" aria-hidden="true" />
           <div className="ah__copy">
             <h1 id="a-title" className="c-h1 a-h1">Good people.<br /><em>Considered care.</em></h1>

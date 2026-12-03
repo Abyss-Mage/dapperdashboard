@@ -194,7 +194,7 @@ export default function Home3() {
 
       {/* Call to book */}
       <section className="d-cta" aria-labelledby="d-cta-title">
-        <img src="/site/assets/portfolio/portfolio-06.jpg" alt="" loading="lazy" />
+        <img src="/site/assets/home/book-banner.jpg" alt="" loading="lazy" />
         <div className="d-cta__content">
           <h2 id="d-cta-title" data-d-head>{cta.heading}</h2>
           <p>{cta.text}</p>
