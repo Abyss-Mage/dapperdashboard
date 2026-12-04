@@ -142,7 +142,9 @@ export default function MediaLibrary({ base }: { base: string }) {
         // Car service pictures are wide (16:10) whatever the old one was, so a wide photo is not cut down to a tall one; only the 2-wheeler
         // picture keeps its tall shape (owner, error404 #174). Every other picture keeps the shape of the one it replaces.
         const wide = item.path!.startsWith('services/') && !item.path!.startsWith('services/2-wheeler');
-        const body = await fitImage(file, logo ? { logo } : { ratio: wide ? 16 / 10 : await shapeOf(item.src) });
+        // The About hero fills the whole screen width, so it is cut wide even though the built-in photo is tall (error404 #179).
+        const hero = item.path === 'about/about-hero.jpg';
+        const body = await fitImage(file, logo ? { logo } : { ratio: hero ? 16 / 9 : wide ? 16 / 10 : await shapeOf(item.src) });
         await readJson(await fetch(`${assets}?path=${encodeURIComponent(item.path!)}`, { method: 'PUT', body }));
       }
     }, `${item.name} replaced.`);
