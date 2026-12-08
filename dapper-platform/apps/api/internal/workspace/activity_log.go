@@ -25,6 +25,9 @@ func (s *statusRecorder) Flush() {
 	}
 }
 
+// Unwrap lets http.ResponseController reach the real writer, so a handler can extend its write deadline (the SMTP test, error404 #180).
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
 func parseDay(v string, endOfDay bool) time.Time {
 	if t, err := time.Parse(time.RFC3339, v); err == nil {
 		return t
