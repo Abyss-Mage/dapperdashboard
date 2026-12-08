@@ -141,7 +141,7 @@ func verifyBookingReschedule(t *testing.T, ctx context.Context, s *Store, a, b S
 		t.Fatal(err)
 	}
 	held := create("synthetic-change-service-001", 0, start.Add(8*time.Hour))
-	upgraded, _, err := s.ChangeBookingService(ctx, a, held.ID, longer.ID, nil)
+	upgraded, _, err := s.ChangeBookingService(ctx, a, held.ID, longer.ID, nil, "", nil)
 	if err != nil || upgraded.ServiceName != "Synthetic longer package" || upgraded.ReservationID == nil || !upgraded.BookingTime.Equal(held.BookingTime) {
 		t.Fatalf("package change with a calendar hold failed: %+v %v", upgraded, err)
 	}
@@ -153,7 +153,7 @@ func verifyBookingReschedule(t *testing.T, ctx context.Context, s *Store, a, b S
 	if err != nil {
 		t.Fatal(err)
 	}
-	released, _, err := s.ChangeBookingService(ctx, a, held.ID, plain.ID, nil)
+	released, _, err := s.ChangeBookingService(ctx, a, held.ID, plain.ID, nil, "", nil)
 	if err != nil || released.ReservationID != nil {
 		t.Fatalf("a package without timing kept the calendar hold: %+v %v", released, err)
 	}

@@ -97,7 +97,7 @@ func verifyCatalogServices(t *testing.T, ctx context.Context, s *Store, a, b Sco
 		t.Fatal(err)
 	}
 	autoInvoiceEnabled = true
-	changed, _, err := s.ChangeBookingService(ctx, a, bookingID, upgrade.ID, []string{extraOne.ID})
+	changed, _, err := s.ChangeBookingService(ctx, a, bookingID, upgrade.ID, []string{extraOne.ID}, "", nil)
 	autoInvoiceEnabled = false
 	if err != nil || changed.ServiceName != "Synthetic Upgrade Package" || len(changed.Addons) != 1 || changed.Addons[0].Name != "Synthetic Pet Hair" {
 		t.Fatalf("booking not changed: %+v %v", changed, err)
@@ -106,13 +106,36 @@ func verifyCatalogServices(t *testing.T, ctx context.Context, s *Store, a, b Sco
 	if err = s.pool.QueryRow(ctx, `SELECT subtotal_cents FROM invoices WHERE booking_id=$1 AND status='draft'`, bookingID).Scan(&draftSubtotal); err != nil || draftSubtotal != 23000 {
 		t.Fatal("the new draft invoice is not at the new prices", draftSubtotal, err)
 	}
+	// error404 #181: a custom service at a custom price replaces the package and its add-ons.
+	price := int64(45000)
+	autoInvoiceEnabled = true
+	custom, _, err := s.ChangeBookingService(ctx, a, bookingID, "", nil, "Synthetic custom polish", &price)
+	autoInvoiceEnabled = false
+	if err != nil || custom.ServiceName != "Synthetic custom polish" || custom.ServiceID != nil || len(custom.Addons) != 0 {
+		t.Fatalf("custom service not saved: %+v %v", custom, err)
+	}
+	if err = s.pool.QueryRow(ctx, `SELECT subtotal_cents FROM invoices WHERE booking_id=$1 AND status='draft'`, bookingID).Scan(&draftSubtotal); err != nil || draftSubtotal != 45000 {
+		t.Fatal("the draft is not at the custom price", draftSubtotal, err)
+	}
+	if _, _, err = s.ChangeBookingService(ctx, a, bookingID, "", nil, "Synthetic no price", nil); !errors.Is(err, ErrBookingInput) {
+		t.Fatal("a custom service without a price was accepted", err)
+	}
+	autoInvoiceEnabled = true
+	_, _, err = s.ChangeBookingService(ctx, a, bookingID, upgrade.ID, []string{extraOne.ID}, "", &price)
+	autoInvoiceEnabled = false
+	if err != nil {
+		t.Fatal("package at a custom price not saved", err)
+	}
+	if err = s.pool.QueryRow(ctx, `SELECT subtotal_cents FROM invoices WHERE booking_id=$1 AND status='draft'`, bookingID).Scan(&draftSubtotal); err != nil || draftSubtotal != 48000 {
+		t.Fatal("a package at a custom price is not billed at that price plus its add-ons", draftSubtotal, err)
+	}
 	if _, err = s.pool.Exec(ctx, `UPDATE invoices SET paid_cents=1000,due_cents=total_cents-1000 WHERE booking_id=$1 AND status='draft'`, bookingID); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err = s.ChangeBookingService(ctx, a, bookingID, extra.ID, nil); !errors.Is(err, ErrBookingPaid) {
+	if _, _, err = s.ChangeBookingService(ctx, a, bookingID, extra.ID, nil, "", nil); !errors.Is(err, ErrBookingPaid) {
 		t.Fatal("a booking with a payment was changed", err)
 	}
-	if _, _, err = s.ChangeBookingService(ctx, a, bookingID, extraOne.ID, nil); !errors.Is(err, ErrBookingPaid) && !errors.Is(err, ErrBookingInput) {
+	if _, _, err = s.ChangeBookingService(ctx, a, bookingID, extraOne.ID, nil, "", nil); !errors.Is(err, ErrBookingPaid) && !errors.Is(err, ErrBookingInput) {
 		t.Fatal("an add-on was accepted as the package", err)
 	}
 	negative := int64(-1)

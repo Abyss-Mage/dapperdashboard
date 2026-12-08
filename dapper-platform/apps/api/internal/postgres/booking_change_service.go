@@ -18,7 +18,13 @@ var ErrBookingPaid = errors.New("the booking has payments")
 // (nothing changes) if the new package does not fit then; with no timing rule for the new package the hold is given back. An unpaid
 // invoice is voided and a new draft is made at the current prices; a booking with any payment is refused. Needs bookings.manage.
 // It reports whether an issued invoice was replaced, so staff know to send the new one.
-func (s *Store) ChangeBookingService(ctx context.Context, scope Scope, id, serviceID string, addonIDs []string) (Booking, bool, error) {
+// customName books a service that is not in the catalogue (no add-ons, no calendar hold); customPrice replaces the package's price on the new
+// invoice draft (error404 #181).
+func (s *Store) ChangeBookingService(ctx context.Context, scope Scope, id, serviceID string, addonIDs []string, customName string, customPrice *int64) (Booking, bool, error) {
+	customName = strings.TrimSpace(customName)
+	if !validCustomPrice(customPrice) || customName != "" && (len([]rune(customName)) < 2 || len([]rune(customName)) > 120 || len(addonIDs) > 0 || customPrice == nil) {
+		return Booking{}, false, ErrBookingInput
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return Booking{}, false, err
@@ -46,13 +52,17 @@ func (s *Store) ChangeBookingService(ctx context.Context, scope Scope, id, servi
 	if paid {
 		return Booking{}, false, ErrBookingPaid
 	}
-	var name string
-	err = tx.QueryRow(ctx, `SELECT name FROM catalog_services WHERE organization_id=$1 AND location_id=$2 AND id::text=$3 AND kind='main' AND NOT archived`, scope.OrganizationID, scope.LocationID, serviceID).Scan(&name)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Booking{}, false, ErrBookingInput
-	}
-	if err != nil {
-		return Booking{}, false, err
+	name := customName
+	var service *string
+	if customName == "" {
+		err = tx.QueryRow(ctx, `SELECT name FROM catalog_services WHERE organization_id=$1 AND location_id=$2 AND id::text=$3 AND kind='main' AND NOT archived`, scope.OrganizationID, scope.LocationID, serviceID).Scan(&name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Booking{}, false, ErrBookingInput
+		}
+		if err != nil {
+			return Booking{}, false, err
+		}
+		service = &serviceID
 	}
 	addons := []JobAddon{}
 	seen := map[string]bool{}
@@ -75,7 +85,7 @@ func (s *Store) ChangeBookingService(ctx context.Context, scope Scope, id, servi
 	if err != nil {
 		return Booking{}, false, err
 	}
-	if _, err = tx.Exec(ctx, `UPDATE bookings SET service_id=$4::uuid,service_name=$5,addons=$6,updated_at=now() WHERE organization_id=$1 AND location_id=$2 AND id=$3`, scope.OrganizationID, scope.LocationID, b.ID, serviceID, name, addonsJSON); err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE bookings SET service_id=$4::uuid,service_name=$5,addons=$6,updated_at=now() WHERE organization_id=$1 AND location_id=$2 AND id=$3`, scope.OrganizationID, scope.LocationID, b.ID, service, name, addonsJSON); err != nil {
 		return Booking{}, false, bookingWriteError(err)
 	}
 
@@ -91,6 +101,9 @@ func (s *Store) ChangeBookingService(ctx context.Context, scope Scope, id, servi
 			var rule string
 			var ruleVersion int
 			err = tx.QueryRow(ctx, `SELECT id::text,version FROM service_scheduling_rules WHERE organization_id=$1 AND location_id=$2 AND resource_id=$3 AND service_id::text=$4 AND addon_ids='[]'::jsonb`, scope.OrganizationID, scope.LocationID, resource, serviceID).Scan(&rule, &ruleVersion)
+			if service == nil {
+				err = pgx.ErrNoRows // a custom service has no timing rule, so its calendar hold is given back
+			}
 			switch {
 			case err == nil:
 				if _, err = tx.Exec(ctx, `UPDATE capacity_reservations SET rule_id=$2,rule_version=$3 WHERE id=$1`, *b.ReservationID, rule, ruleVersion); err != nil {
@@ -140,8 +153,9 @@ func (s *Store) ChangeBookingService(ctx context.Context, scope Scope, id, servi
 			return Booking{}, false, err
 		}
 	}
-	b.ServiceID, b.ServiceName, b.Addons = &serviceID, name, addons
+	b.ServiceID, b.ServiceName, b.Addons, b.CustomPriceCents = service, name, addons, customPrice
 	s.autoInvoiceDraft(ctx, tx, scope, b)
+	b.CustomPriceCents = nil
 
 	names := make([]string, 0, len(addons))
 	for _, a := range addons {

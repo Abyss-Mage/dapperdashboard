@@ -338,17 +338,24 @@ export default function BookingManager({
   const [changing, setChanging] = useState<Booking | null>(null);
   const [changeService, setChangeService] = useState(''), [changeAddons, setChangeAddons] = useState<string[]>([]);
   const [changeBusy, setChangeBusy] = useState(false), [changeError, setChangeError] = useState('');
+  // A custom service (not in the catalogue) and a custom price (error404 #181).
+  const CUSTOM = 'custom';
+  const [changeName, setChangeName] = useState(''), [changePrice, setChangePrice] = useState('');
+  const changeCents = (() => { const t = changePrice.replace(/[$,\s]/g, ''); return /^\d{1,6}(\.\d{1,2})?$/.test(t) ? Math.round(Number(t) * 100) : null; })();
+  const changeReady = changeService === CUSTOM ? changeName.trim().length >= 2 && changeCents !== null : !!changeService && (!changePrice.trim() || changeCents !== null);
   const offeredWith = (a: Service, main: string) => a.kind === 'addon' && (a.parentIds?.includes(main) ?? a.parentId === main);
   function openChange(b: Booking) {
-    setChangeError(''); setChangeService(b.serviceId ?? ''); setChangeAddons(b.addons.map((a) => a.serviceId)); setChanging(b);
+    setChangeError(''); setChangeService(b.serviceId ?? ''); setChangeAddons(b.addons.map((a) => a.serviceId)); setChangeName(''); setChangePrice(''); setChanging(b);
     void loadChoices();
   }
   async function saveChange() {
-    if (!changing || !changeService) return;
+    if (!changing || !changeReady) return;
     setChangeBusy(true); setChangeError('');
     try {
-      const addonIds = changeAddons.filter((id) => services.some((a) => a.id === id && offeredWith(a, changeService)));
-      const r = await fetch(`${base}/bookings/${changing.id}/service`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ serviceId: changeService, addonIds }) });
+      const custom = changeService === CUSTOM;
+      const addonIds = custom ? [] : changeAddons.filter((id) => services.some((a) => a.id === id && offeredWith(a, changeService)));
+      const payload = custom ? { addonIds, customService: changeName.trim(), customPriceCents: changeCents } : { serviceId: changeService, addonIds, customPriceCents: changePrice.trim() ? changeCents : undefined };
+      const r = await fetch(`${base}/bookings/${changing.id}/service`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.error ?? 'The package could not be changed.');
       setChanging(null);
@@ -857,9 +864,13 @@ export default function BookingManager({
               <Select disabled={changeBusy} value={changeService} onChange={(e) => setChangeService(e.target.value)}>
                 <option value="">Choose a package</option>
                 {services.filter((s) => s.kind === 'main').map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                <option value={CUSTOM}>Custom service</option>
               </Select>
             </label>
-            {changeService && services.some((a) => offeredWith(a, changeService)) && (
+            {changeService === CUSTOM && <label className="form-field">Service name<input value={changeName} maxLength={120} disabled={changeBusy} onChange={(e) => setChangeName(e.target.value)} placeholder="What is being done" /></label>}
+            {changeService && <label className="form-field">{changeService === CUSTOM ? 'Price (before tax)' : 'Custom price (optional, before tax)'}<input inputMode="decimal" value={changePrice} disabled={changeBusy} onChange={(e) => setChangePrice(e.target.value)} placeholder={changeService === CUSTOM ? '0.00' : 'Leave empty for the listed price'} aria-invalid={!!changePrice.trim() && changeCents === null} /></label>}
+            {changeService === CUSTOM && <p style={{ margin: 0 }}>A custom service has no add-ons and holds no bay in the calendar, so check the calendar is free at this time.</p>}
+            {changeService && changeService !== CUSTOM && services.some((a) => offeredWith(a, changeService)) && (
               <fieldset disabled={changeBusy} className="check-list" style={{ margin: 0 }}>
                 <legend>Add-ons</legend>
                 {services.filter((a) => offeredWith(a, changeService)).map((a) => (
@@ -871,7 +882,7 @@ export default function BookingManager({
             )}
             {changeError && <p role="alert" className="field-error">{changeError}</p>}
             <div className="form-actions" style={{ justifyContent: 'flex-start' }}>
-              <button className="primary" disabled={changeBusy || !changeService} onClick={() => void saveChange()}>{changeBusy ? 'Saving…' : 'Save package'}</button>
+              <button className="primary" disabled={changeBusy || !changeReady} onClick={() => void saveChange()}>{changeBusy ? 'Saving…' : 'Save package'}</button>
               <button className="secondary" disabled={changeBusy} onClick={() => setChanging(null)}>Back</button>
             </div>
           </div>

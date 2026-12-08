@@ -63,24 +63,26 @@ func registerBookingRoutes(mux *http.ServeMux, store *postgres.Store) {
 			return
 		}
 		var in struct {
-			ServiceID string   `json:"serviceId"`
-			AddonIDs  []string `json:"addonIds"`
+			ServiceID        string   `json:"serviceId"`
+			AddonIDs         []string `json:"addonIds"`
+			CustomService    string   `json:"customService"`
+			CustomPriceCents *int64   `json:"customPriceCents"`
 		}
 		if !decode(w, r, &in) {
 			return
 		}
-		if !uuid(in.ServiceID) || len(in.AddonIDs) > 30 {
+		if (strings.TrimSpace(in.CustomService) == "" && !uuid(in.ServiceID)) || len(in.AddonIDs) > 30 {
 			reply(w, 422, map[string]string{"error": "Choose a package"})
 			return
 		}
-		b, replaced, err := store.ChangeBookingService(r.Context(), postgres.Scope{OrganizationID: org, LocationID: loc, ActorID: requestSession(r).principalID}, id, in.ServiceID, in.AddonIDs)
+		b, replaced, err := store.ChangeBookingService(r.Context(), postgres.Scope{OrganizationID: org, LocationID: loc, ActorID: requestSession(r).principalID}, id, in.ServiceID, in.AddonIDs, in.CustomService, in.CustomPriceCents)
 		switch {
 		case err == nil:
 			reply(w, 200, map[string]any{"booking": b, "invoiceReplaced": replaced})
 		case errors.Is(err, postgres.ErrBookingPaid):
 			reply(w, 409, map[string]string{"error": "Money has already been taken on this booking, so its package can't be changed here. Adjust its invoice instead, or refund and book again."})
 		case errors.Is(err, postgres.ErrBookingInput):
-			reply(w, 422, map[string]string{"error": "That package or add-on is not available here, or an add-on is not offered with that package."})
+			reply(w, 422, map[string]string{"error": "That package or add-on is not available here, or an add-on is not offered with that package. A custom service needs a name (2 to 120 characters) and a price."})
 		case errors.Is(err, postgres.ErrReservationConflict), errors.Is(err, postgres.ErrReservationInput):
 			reply(w, 409, map[string]string{"error": "The new package doesn't fit at this booking's time (it runs longer than the free time). Reschedule the booking first, then change the package."})
 		case errors.Is(err, postgres.ErrBookingTransition):
