@@ -7,13 +7,14 @@ import Select from '../GlassSelect';
 import gsap from 'gsap';
 import AnimatedNumber from '../motion/AnimatedNumber';
 import { zonedIso } from './BookingRescheduler';
+import { includes } from '../../(site)/included';
 
 /* One guided booking flow, one question at a time. Used by the Workspace (walk-ins) and Master (new booking).
    It only shows what exists in the catalogue: real prices, real durations and real free times. */
 
 export type WizardRule = { id: string; resourceId: string; serviceId: string; serviceName: string; addonIds: string[]; addons: { serviceId: string; name: string }[]; availableAddons?: { serviceId: string; name: string }[]; version: number; durationMinutes: number };
 // wasCents (website) or nowPriceCents (dashboard): a service on sale; the price charged is the sale price (error404 #149).
-export type WizardService = { id: string; name: string; kind: string; priceCents?: number | null; archived?: boolean; wasCents?: number; nowPriceCents?: number | null; bookingGroup?: string };
+export type WizardService = { id: string; name: string; kind: string; priceCents?: number | null; archived?: boolean; wasCents?: number; nowPriceCents?: number | null; bookingGroup?: string; summary?: string };
 export type WizardTaxes = { rates: { rateBasisPoints: number; active: boolean }[]; settings: { rounding: string | null } } | null;
 export type WizardAvailability = { timezone: string; durationMinutes: number; days: { date: string; starts: string[] }[] };
 export type WizardCustomer = { id?: string; name: string; email: string; phone: string };
@@ -481,12 +482,18 @@ export default function BookingWizard(p: WizardProps) {
         </>}
         {name === 'Package' && <>
           <h2 ref={topRef} tabIndex={-1} className={styles.title}>Choose the package</h2>
-          <div className={styles.choices}>{packages.map((r) => (
+          <div className={styles.choices}>{packages.map((r) => {
+            // The same points as the website's service page (error404 #183, #184).
+            const inc = includes(r.serviceName, services.get(r.serviceId)?.summary ?? '');
+            const points = inc.list.length ? inc.list : inc.text ? [inc.text] : [];
+            return (
             <button key={r.id} type="button" className={styles.choice} aria-pressed={ruleId === r.id} onClick={() => { setRuleId(r.id); setPicked([]); setStart(''); setDay(''); setCustomPrice(''); }}>
-              <span><strong>{packName(r)}</strong><small>About {span(r.durationMinutes)}</small></span>
+              <span><strong>{packName(r)}</strong><small>About {span(r.durationMinutes)}</small>
+                {points.map((x) => <small key={x} className={inc.list.length ? styles.point : undefined}>{x}</small>)}</span>
               <span className={styles.price}>{priceTag(r.serviceId, r.id === rule?.id ? upgradeOff : 0)}</span>
             </button>
-          ))}</div>
+            );
+          })}</div>
           {!packages.length && <p className={styles.help}>No packages for this choice yet.</p>}
           {p.staffExtras && rule && <label className={styles.field}>Custom price for this booking (optional)<input inputMode="decimal" value={customPrice} onChange={(e) => setCustomPrice(e.target.value)} placeholder={price(rule.serviceId) === null ? 'e.g. 150' : `Listed ${money(price(rule.serviceId) as number)}`} />
             <small className={styles.help}>{customPrice.trim() && customCents === null ? 'Type a price like 150 or 149.99.' : 'Leave empty to charge the listed price. Before tax.'}</small></label>}

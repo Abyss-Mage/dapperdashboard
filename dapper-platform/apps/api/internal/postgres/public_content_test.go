@@ -109,6 +109,10 @@ func TestPublicContentPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// error404 #183, #184: the service list used for booking carries the website's text.
+	if listed, e := s.Services(ctx, scope); e != nil || len(listed) != 1 || listed[0].Summary != "Synthetic service description" {
+		t.Fatal("the website text is missing from the service list", listed, e)
+	}
 	if _, err = s.SaveServicePublication(ctx, scope, ServicePublication{ServiceID: service.ID, ServiceVersion: service.Version, Category: "sedan", Summary: "Stale", Published: true}); !errors.Is(err, ErrContentConflict) {
 		t.Fatal("stale publication accepted", err)
 	}

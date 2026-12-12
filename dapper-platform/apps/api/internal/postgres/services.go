@@ -38,6 +38,8 @@ type CatalogService struct {
 	KeepPrice bool `json:"-"`
 	// BookingGroup is the category the service is booked under (empty = from its name); a linked copy shows the central one (#166).
 	BookingGroup string `json:"bookingGroup"`
+	// Summary is the published website text (one point per line), shown with the package when booking (error404 #183, #184); read only.
+	Summary string `json:"summary,omitempty"`
 	// GroupSet says whether BookingGroup is part of this save; when false an edit keeps the stored one.
 	GroupSet bool `json:"-"`
 }
@@ -46,11 +48,12 @@ const serviceColumns = `id::text,name,kind,parent_id::text,archived,version,cent
 	// The price today, from this row's own values (the row just saved, in RETURNING) or its central service's sale.
 	`CASE WHEN central_service_id IS NULL THEN sale_or_price(catalog_services.price_cents,catalog_services.sale_price_cents,catalog_services.sale_ends_on)
 	 ELSE coalesce((SELECT sale_or_price(catalog_services.price_cents,cc.sale_price_cents,cc.sale_ends_on) FROM central_catalog_services cc WHERE cc.id=catalog_services.central_service_id),catalog_services.price_cents) END,` +
-	`COALESCE((SELECT cc.booking_group FROM central_catalog_services cc WHERE cc.id=catalog_services.central_service_id),catalog_services.booking_group)`
+	`COALESCE((SELECT cc.booking_group FROM central_catalog_services cc WHERE cc.id=catalog_services.central_service_id),catalog_services.booking_group),` +
+	`COALESCE((SELECT p.summary FROM service_publications p WHERE (p.organization_id,p.location_id,p.service_id)=(catalog_services.organization_id,catalog_services.location_id,catalog_services.id) AND p.published),'')`
 
 func scanService(row pgx.Row) (CatalogService, error) {
 	var service CatalogService
-	err := row.Scan(&service.ID, &service.Name, &service.Kind, &service.ParentID, &service.Archived, &service.Version, &service.CentralServiceID, &service.PriceCents, &service.DurationMinutes, &service.SalePriceCents, &service.SaleEndsOn, &service.NowPriceCents, &service.BookingGroup)
+	err := row.Scan(&service.ID, &service.Name, &service.Kind, &service.ParentID, &service.Archived, &service.Version, &service.CentralServiceID, &service.PriceCents, &service.DurationMinutes, &service.SalePriceCents, &service.SaleEndsOn, &service.NowPriceCents, &service.BookingGroup, &service.Summary)
 	return service, err
 }
 func (s *Store) Services(ctx context.Context, scope Scope) ([]CatalogService, error) {
